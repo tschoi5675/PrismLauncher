@@ -48,13 +48,14 @@
 
 #include <BaseInstance.h>
 
+#include "ui/ClouMainWindow.h"
 #include "launch/LogModel.h"
 #include "minecraft/launch/MinecraftTarget.h"
 
 class LaunchController;
 class LocalPeer;
 class InstanceWindow;
-class MainWindow;
+class ClouMainWindow;
 class ViewLogWindow;
 class SetupWizard;
 class GenericPageProvider;
@@ -183,7 +184,7 @@ class Application : public QApplication {
     bool openJsonEditor(const QString& filename);
 
     InstanceWindow* showInstanceWindow(InstancePtr instance, QString page = QString());
-    MainWindow* showMainWindow(bool minimized = false);
+    ClouMainWindow* showMainWindow(bool minimized = false);
     ViewLogWindow* showLogWindow();
 
     void updateIsRunning(bool running);
@@ -290,7 +291,7 @@ class Application : public QApplication {
     bool m_updateRunning = false;
 
     // main window, if any
-    MainWindow* m_mainWindow = nullptr;
+    ClouMainWindow* m_mainWindow = nullptr;
 
     // log window, if any
     ViewLogWindow* m_viewLogWindow = nullptr;

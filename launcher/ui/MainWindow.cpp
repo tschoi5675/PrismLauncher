@@ -62,6 +62,7 @@
 #include <QLabel>
 #include <QMainWindow>
 #include <QMenu>
+#include <QDebug>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QProgressDialog>
@@ -144,8 +145,10 @@ QString profileInUseFilter(const QString& profile, bool used)
 }
 }  // namespace
 
-MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWindow)
+MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
 {
+    qDebug() << "MainWindow constructor called";
+    ui = new Ui::MainWindow;
     ui->setupUi(this);
 
     setWindowIcon(APPLICATION->logo());

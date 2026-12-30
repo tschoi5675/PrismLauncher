@@ -811,6 +811,7 @@ SET(LAUNCHER_SOURCES
     resources/flat_white/flat_white.qrc
     resources/documents/documents.qrc
     resources/shaders/shaders.qrc
+    resources/clou_ui/clou_ui.qrc
     "${CMAKE_CURRENT_BINARY_DIR}/../${Launcher_Branding_LogoQRC}"
 
     # Icons
@@ -828,6 +829,12 @@ SET(LAUNCHER_SOURCES
     ui/GuiUtil.cpp
     ui/MainWindow.h
     ui/MainWindow.cpp
+    ui/ClouMainWindow.h
+    ui/ClouMainWindow.cpp
+    ui/WebBridge.h
+    ui/WebBridge.cpp
+    ui/Sidebar.h
+    ui/Sidebar.cpp
     ui/InstanceWindow.h
     ui/InstanceWindow.cpp
     ui/ViewLogWindow.h
@@ -925,6 +932,10 @@ SET(LAUNCHER_SOURCES
     ui/pages/instance/ServersPage.h
     ui/pages/instance/WorldListPage.cpp
     ui/pages/instance/WorldListPage.h
+    ui/pages/instance/InstanceListPage.h
+    ui/pages/instance/InstanceListPage.cpp
+    ui/pages/HomePage.h
+    ui/pages/HomePage.cpp
     ui/pages/instance/McClient.cpp
     ui/pages/instance/McClient.h
     ui/pages/instance/McResolver.cpp
@@ -1142,6 +1153,8 @@ SET(LAUNCHER_SOURCES
     ui/widgets/MinecraftSettingsWidget.cpp
     ui/widgets/JavaSettingsWidget.h
     ui/widgets/JavaSettingsWidget.cpp
+    ui/widgets/instance/InstanceItemWidget.h
+    ui/widgets/instance/InstanceItemWidget.cpp
 
     # GUI - instance group view
     ui/instanceview/InstanceProxyModel.cpp
@@ -1318,6 +1331,7 @@ target_link_libraries(Launcher_logic
     Qt${QT_VERSION_MAJOR}::Concurrent
     Qt${QT_VERSION_MAJOR}::Gui
     Qt${QT_VERSION_MAJOR}::Widgets
+    Qt${QT_VERSION_MAJOR}::WebEngineWidgets
     Qt${QT_VERSION_MAJOR}::NetworkAuth
     Qt${QT_VERSION_MAJOR}::OpenGL
     ${Launcher_QT_DBUS}
@@ -1438,11 +1452,16 @@ if(WIN32 OR (DEFINED Launcher_BUILD_FILELINKER AND Launcher_BUILD_FILELINKER))
     target_link_libraries(filelink_logic
         systeminfo
         BuildConfig
-        Qt${QT_VERSION_MAJOR}::Widgets
-        Qt${QT_VERSION_MAJOR}::Core
-        Qt${QT_VERSION_MAJOR}::Network
-        # Qt${QT_VERSION_MAJOR}::Concurrent
-        ${Launcher_QT_LIBS}
+        PRIVATE
+            Launcher_logic
+            Qt6::Core
+            Qt6::Core5Compat
+            Qt6::Gui
+            Qt6::Widgets
+            Qt6::Concurrent
+            Qt6::Network
+            ${Launcher_QT_DBUS}
+            ${Launcher_QT_LIBS}
     )
 
     add_executable("${Launcher_Name}_filelink" WIN32 filelink/filelink_main.cpp)

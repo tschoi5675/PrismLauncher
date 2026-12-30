@@ -49,7 +49,7 @@
 #include "tasks/Task.h"
 #include "tools/GenericProfiler.h"
 #include "ui/InstanceWindow.h"
-#include "ui/MainWindow.h"
+#include "ui/ClouMainWindow.h"
 #include "ui/ViewLogWindow.h"
 
 #include "ui/dialogs/ProgressDialog.h"
@@ -452,7 +452,8 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
                                   .arg(dataPath));
         return;
     }
-    m_dataPath = dataPath;
+        m_dataPath = dataPath;
+    qDebug() << "Application data path set to:" << m_dataPath;
 
     /*
      * Establish the mechanism for communication with an already running PrismLauncher that uses the same data path.
@@ -1028,9 +1029,13 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
 #endif
 
     connect(this, &Application::aboutToQuit, [this]() {
-        if (m_instances) {
+                if (m_instances) {
             // save any remaining instance state
             m_instances->saveNow();
+        }
+        if (m_mainWindow) {
+            settings()->set("ClouMainWindowState", QString(m_mainWindow->saveState().toBase64()));
+            settings()->set("ClouMainWindowGeometry", QString(m_mainWindow->saveGeometry().toBase64()));
         }
         if (logFile) {
             logFile->flush();
@@ -1298,7 +1303,7 @@ bool Application::event(QEvent* event)
             showMainWindow(false);
         }
         auto ev = static_cast<QFileOpenEvent*>(event);
-        m_mainWindow->processURLs({ ev->url() });
+        // m_mainWindow->processURLs({ ev->url() });
     }
 
     return QApplication::event(event);
@@ -1312,6 +1317,7 @@ void Application::setupWizardFinished(int status)
 
 void Application::performMainStartupAction()
 {
+        qDebug() << "performMainStartupAction called";
     m_status = Application::Initialized;
     if (!m_instanceIdToLaunch.isEmpty()) {
         auto inst = instances()->getInstanceById(m_instanceIdToLaunch);
@@ -1349,10 +1355,48 @@ void Application::performMainStartupAction()
             return;
         }
     }
-    if (!m_mainWindow) {
-        // normal main window
-        showMainWindow(false);
-        qDebug() << "<> Main window shown.";
+    showMainWindow(false);
+    qDebug() << "<> Main window shown.";
+
+    if (!m_instanceIdToLaunch.isEmpty()) {
+        // find the instance
+        auto instance = instances()->getInstanceById(m_instanceIdToLaunch);
+        if (!instance) {
+            qCritical() << "Could not find instance" << m_instanceIdToLaunch << "to launch.";
+            return;
+        }
+
+        // find the account
+        MinecraftAccountPtr accountToUse;
+        if (!m_profileToUse.isEmpty()) {
+            accountToUse = accounts()->getAccountByProfileName(m_profileToUse);
+            if (!accountToUse) {
+                qCritical() << "Could not find account" << m_profileToUse << "to use for launch.";
+                return;
+            }
+        }
+
+        // find the server
+        MinecraftTarget::Ptr targetToJoin;
+        if (!m_serverToJoin.isEmpty()) {
+            targetToJoin = std::make_shared<MinecraftTarget>(MinecraftTarget::parse(m_serverToJoin, false));
+        } else if (!m_worldToJoin.isEmpty()) {
+            targetToJoin = std::make_shared<MinecraftTarget>(MinecraftTarget::parse(m_worldToJoin, true));
+        }
+
+        // launch it
+        launch(instance, !m_offline, false, targetToJoin, accountToUse, m_offlineName);
+    } else if (!m_instanceIdToShowWindowOf.isEmpty()) {
+        auto instance = instances()->getInstanceById(m_instanceIdToShowWindowOf);
+        if (!instance) {
+            qCritical() << "Could not find instance" << m_instanceIdToShowWindowOf << "to show.";
+            return;
+        }
+        showInstanceWindow(instance);
+    } else {
+        if (!m_urlsToImport.isEmpty()) {
+            // m_mainWindow->processURLs(m_urlsToImport);
+        }
     }
 
     // initialize the updater
@@ -1376,7 +1420,7 @@ void Application::performMainStartupAction()
 
     if (!m_urlsToImport.isEmpty()) {
         qDebug() << "<> Importing from url:" << m_urlsToImport;
-        m_mainWindow->processURLs(m_urlsToImport);
+        // m_mainWindow->processURLs(m_urlsToImport);
     }
 }
 
@@ -1433,7 +1477,7 @@ void Application::messageReceived(const QByteArray& message)
         if (!m_mainWindow) {
             showMainWindow(false);
         }
-        m_mainWindow->processURLs({ normalizeImportUrl(url) });
+        // m_mainWindow->processURLs({ normalizeImportUrl(url) });
     } else if (command == "launch") {
         QString id = received.args["id"];
         QString server = received.args["server"];
@@ -1672,16 +1716,17 @@ void Application::ShowGlobalSettings(class QWidget* parent, QString open_page)
     }
 }
 
-MainWindow* Application::showMainWindow(bool minimized)
+ClouMainWindow* Application::showMainWindow(bool minimized)
 {
-    if (m_mainWindow) {
+        qDebug() << "showMainWindow called";
+        if (m_mainWindow) {
         m_mainWindow->setWindowState(m_mainWindow->windowState() & ~Qt::WindowMinimized);
         m_mainWindow->raise();
         m_mainWindow->activateWindow();
     } else {
-        m_mainWindow = new MainWindow();
-        m_mainWindow->restoreState(QByteArray::fromBase64(APPLICATION->settings()->get("MainWindowState").toString().toUtf8()));
-        m_mainWindow->restoreGeometry(QByteArray::fromBase64(APPLICATION->settings()->get("MainWindowGeometry").toString().toUtf8()));
+        m_mainWindow = new ClouMainWindow();
+        m_mainWindow->restoreState(QByteArray::fromBase64(APPLICATION->settings()->get("ClouMainWindowState").toString().toUtf8()));
+        m_mainWindow->restoreGeometry(QByteArray::fromBase64(APPLICATION->settings()->get("ClouMainWindowGeometry").toString().toUtf8()));
 
         if (minimized) {
             m_mainWindow->showMinimized();
@@ -1689,9 +1734,6 @@ MainWindow* Application::showMainWindow(bool minimized)
             m_mainWindow->show();
         }
 
-        m_mainWindow->checkInstancePathForProblems();
-        connect(this, &Application::updateAllowedChanged, m_mainWindow, &MainWindow::updatesAllowedChanged);
-        connect(m_mainWindow, &MainWindow::isClosing, this, &Application::on_windowClose);
         m_openWindows++;
     }
     return m_mainWindow;
@@ -1761,8 +1803,7 @@ void Application::on_windowClose()
             extras.controller->setParentWidget(m_mainWindow);
         }
     }
-    auto mainWindow = qobject_cast<MainWindow*>(sender());
-    if (mainWindow) {
+    if (sender() == m_mainWindow) {
         m_mainWindow = nullptr;
     }
     auto logWindow = qobject_cast<ViewLogWindow*>(sender());

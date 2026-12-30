@@ -1,0 +1,10 @@
+<RCC>
+    <qresource prefix="/clou_ui">
+        <file>home.svg</file>
+        <file>mods.svg</file>
+        <file>worlds.svg</file>
+        <file>servers.svg</file>
+        <file>instances.svg</file>
+        <file>settings.svg</file>
+    </qresource>
+</RCC>
